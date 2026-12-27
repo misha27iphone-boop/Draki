@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Пиксельные бойцы</title>
+<meta name="claude:search" content="8-битная игра про боевые искусства. Выберите девочку или мальчика, бейте монстров и боссов на 10 уровнях, собирайте монеты и покупайте скины и оружие.">
+
+<style>
+:root{--bg:#f7fbd9;--fg:#14300f;--btn:#fff;--acc:#ffcc33;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10240c;--fg:#f6ffd9;--btn:#25451a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10240c;--fg:#f6ffd9;--btn:#25451a;color-scheme:dark}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{margin:0;background:var(--bg);color:var(--fg);font:bold 12px/1.6 monospace;text-align:center}
+main{max-width:720px;margin:auto;padding:8px}
+canvas{width:100%;image-rendering:pixelated;border:3px solid var(--fg)}
+button{font:inherit;color:var(--fg);background:var(--btn);border:3px solid var(--fg);padding:10px;margin:3px;box-shadow:3px 3px 0 #0006;touch-action:none}
+button.on{background:var(--acc);color:#24123f}
+#pad{display:flex;justify-content:space-between;margin-top:8px}
+#pad button{width:56px;height:56px;font-size:16px;margin:2px;padding:4px}
+#pad>div{align-self:flex-end}
+#menu h1{font-size:16px}
+#vpad{display:none}
+body.vs #pad{display:none!important}
+body.vs #vpad{display:flex;position:absolute;left:8px;right:8px;bottom:8px;justify-content:space-between;pointer-events:none;z-index:1}
+#vpad button{pointer-events:auto;opacity:.65;width:min(104px,23vmin);height:min(104px,23vmin);font-size:34px;padding:0;border-radius:18px;margin:4px}
+body:not(.play){background:radial-gradient(circle at 50% 25%,#d9e021,#2f8f3a 55%,#0c2e14) fixed;color:#fff;min-height:100vh}
+body:not(.play) canvas{border:4px solid #0d0d1a;border-radius:18px}
+#menu button{background:#2e7d32;color:#fff;border:3px solid #0d0d1a;border-radius:12px;box-shadow:0 5px 0 #0d0d1a;text-shadow:2px 2px #0d0d1a;margin:5px 3px;padding:12px}
+#menu button.on{background:#ffd600;color:#14300f}
+#menu button:active{transform:translateY(4px);box-shadow:0 1px 0 #0d0d1a}
+#menu .top{display:flex;justify-content:space-between;background:#0006;border-radius:12px;padding:8px 10px;margin:8px 0}
+#menu .tabs{display:flex}
+#menu .tabs button{flex:1;padding:14px 2px;font-size:9px}
+#menu button.big{background:linear-gradient(#fff176,#c6d600);width:100%;font-size:22px;padding:20px;margin-top:14px}
+#pad[hidden]{display:none}
+#exit{display:none}
+body.play{overflow:hidden}
+body.play main{position:fixed;inset:0;max-width:none;margin:0;padding:0;background:#000;z-index:5}
+body.play canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border:0}
+body.play #pad{position:absolute;left:8px;right:8px;bottom:8px;pointer-events:none;z-index:1}
+body.play #pad button{pointer-events:auto;opacity:.7;width:min(84px,21vmin);height:min(84px,21vmin);font-size:28px;border-radius:14px;margin:4px}
+body.play #exit{display:block;position:absolute;right:6px;top:18%;z-index:2;opacity:.7;width:44px;height:44px;font-size:16px}
+@media(orientation:portrait){body.play main{inset:auto;top:0;left:100%;width:100vh;width:100dvh;height:100vw;height:100dvw;transform-origin:0 0;transform:rotate(90deg);padding:0 env(safe-area-inset-bottom,0px) 0 env(safe-area-inset-top,0px)}}
+#load{position:fixed;inset:0;z-index:20;background:#10240c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:20px}
+#load h2{font-size:20px;color:#ffd23f;text-shadow:4px 4px #c21f6b;margin:0}
+#bar{width:min(280px,80%);height:20px;border:3px solid #fff;padding:2px}
+#fill{height:100%;width:0;background:#ffd23f}
+</style></head><body><div id="load"><h2>Пиксельные<br>бойцы</h2><div id="bar"><div id="fill"></div></div><div id="tip">Загрузка…</div><button id="go" hidden>Играть</button></div><main><button id="exit">✕</button>
+<canvas id="c" width="256" height="150"></canvas>
+<div id="menu"></div>
+<div id="vpad"><div><button data-v="0l">◀</button><button data-v="0r">▶</button><br><button data-v="0j">▲</button><button data-v="0a">✊</button></div><div><button data-v="1l">◀</button><button data-v="1r">▶</button><br><button data-v="1j">▲</button><button data-v="1a">✊</button></div></div>
+<div id="pad" hidden>
+<div><button data-k="l">◀</button><button data-k="r">▶</button></div>
+<div><button data-k="w">⇄</button><button data-k="u">★</button><br><button data-k="d">»</button><button data-k="j">▲</button><button data-k="a">✊</button></div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),g=$('c').getContext('2d'),G=125;
+const W={fist:['Кулаки',0,10,16,.3],sword:['Меч',50,20,28,.4],gun:['Пушка',120,14,0,.45],iron:['Железные кулаки',220,36,20,.35],spear:['Копьё',180,26,42,.42],shuriken:['Сюрикены',260,16,0,.18],axe:['Боевой топор',320,60,28,.65],laser:['Лазер',500,42,0,.3]};
+const SK={girl:[['Алый лотос',0,'#e83b6a','#3a1f5c','#7a2e1d'],['Ниндзя луны',80,'#35d0c0','#17244a','#e8e8ff'],['Сакура',150,'#ff9fce','#8a2a6a','#ff5fa2'],['Золотая императрица',350,'#ffd23f','#8c1c13','#151020']],
+boy:[['Тигр',0,'#f28c28','#2b2b44','#2a1a10'],['Синий дракон',80,'#2f6bff','#0d1b3d','#ffd23f'],['Нефрит',150,'#2fbf71','#123d2a','#111'],['Огненный король',350,'#e0201b','#2a0808','#ffb020']],
+ninja:[['Тень',0,'#3b3f5c','#1c1e30','#22243a'],['Кровавая луна',120,'#a3122a','#2a0a12','#5a0a18'],['Снежный призрак',250,'#e8f4ff','#8aa6c8','#b8d0ea']],
+robot:[['Стальной',0,'#8c9ab5','#4a5470','#aab6c8'],['Неон',150,'#19e6c8','#2a1466','#ff3fd0'],['Золотой титан',400,'#ffc629','#8a5a00','#ffe680']]};
+const HN={girl:'Девочка',boy:'Мальчик',ninja:'Ниндзя',robot:'Робот'},UN={girl:['БУРЯ','ЛОТОСА'],boy:['ЯРОСТЬ','ДРАКОНА'],ninja:['ВИХРЬ','ТЕНИ'],robot:['МЕГА','ЛУЧ']};
+let S={coins:0,own:['fist','girl0','boy0'],hero:'girl',skin:{girl:0,boy:0},wp:'fist',max:1};
+try{Object.assign(S,JSON.parse(localStorage.getItem('pf'))||{},{paused:0})}catch(e){}
+const save=()=>{try{localStorage.setItem('pf',JSON.stringify(S))}catch(e){}};
+for(const h in SK){S.skin[h]=S.skin[h]||0;if(!S.own.includes(h+'0'))S.own.push(h+'0')}
+let ac;function beep(f,d=.07){if(S.mute)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),v=ac.createGain();o.type='square';o.frequency.value=f;v.gain.value=.04;o.connect(v);v.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+
+const R=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x|0,y|0,w,h)};
+function sprite(x,y,dir,s,parts){R(x-9*s,G,18*s,3,'#0006');g.save();g.translate(x|0,y|0);g.scale(dir*s,s);
+for(const p of parts)R(p[0]-1,p[1]-1,p[2]+2,p[3]+2,'#12081f');
+for(const p of parts){R(...p);const[x,y,w,h]=p;if(w>3&&h>2){g.fillStyle='#ffffff60';g.fillRect(x,y,w,.5);g.fillRect(x,y,.5,h);g.fillStyle='#00000038';g.fillRect(x+w-1.5,y+.5,1.5,h-.5);g.fillRect(x,y+h-1,w,1);g.fillStyle='#ffffff30';g.fillRect(x+1,y+1,1,1)}}g.restore()}
+function hero(x,y,dir,kind,sk,wp,atk,step,s=1){
+const [, ,c,d,h]=SK[kind][sk],f='#ffc99a',a=atk>0?7:0,l=step?2:0;
+const p=[[-6-l,-8,4,8,d],[2+l,-8,4,8,d],[-6,-18,12,11,c],[-6,-11,12,2,'#ffe14d'],[-6,-29,12,11,f],[-7,-31,14,5,h],[-7,-27,3,6,h]];
+p.push([-7-l,-2,6,3,'#2b1a12'],[2+l,-2,6,3,'#2b1a12'],[3,-18,3,11,'#0003'],[-6,-18,2,9,'#fff4'],[-2,-18,4,3,f],[-1,-11,3,5,'#ffe14d'],[-5,-31,8,1,'#fff5'],[1,-22,4,1,'#e07a6a'],[2,-27,3,1,'#5a2a1a'],[-9,-17,4,8,c],[-9,-10,4,3,f]);
+if(kind=='girl')p.push([-11,-28,4,12,h],[-8,-30,3,3,'#fff']);else if(kind=='boy')p.push([-6,-27,12,2,c],[-10,-27,4,2,c]);
+else if(kind=='ninja')p.push([-7,-23,14,6,d],[-7,-31,14,6,d],[-12,-27,6,2,'#d0021b']);
+else p.push([-7,-30,14,12,h],[-3,-26,10,4,'#ff3355'],[-1,-36,2,5,d],[-2,-38,4,3,'#ff3355'],[-4,-16,7,5,'#6ff']);
+const hx=4+a,iron=wp=='iron';
+p.push([hx,-17,iron?8:5,iron?8:5,iron?'#aab6c8':f]);
+if(iron)p.push([hx+2,-18,2,2,'#fff'],[hx+4,-14,4,2,'#5b6478']);
+if(wp=='sword')p.push(atk>0?[hx+4,-16,18,3,'#dff6ff']:[hx+1,-32,3,16,'#dff6ff'],[hx+2,-18,2,7,'#c98a2b']);
+if(wp=='spear')p.push([hx-6,-15,30,2,'#8a5a32'],[hx+24,-17,7,6,'#dff6ff']);
+if(wp=='axe')p.push([hx+1,-32,3,18,'#8a5a32'],[hx+4,-33,9,11,'#cdd6e6']);
+if(wp=='shuriken')p.push([hx+4,-17,3,9,'#cdd6e6'],[hx+1,-14,9,3,'#cdd6e6']);
+if(wp=='laser')p.push([hx,-19,14,6,'#e8f4ff'],[hx+10,-18,7,3,'#19e6c8']);
+if(wp=='gun')p.push([hx,-18,13,5,'#59607a'],[hx+11,-17,4,2,'#ff5a36'],[hx+1,-13,3,4,'#333a50']);
+sprite(x,y,dir,s,p);
+R(x+dir*2*s-(dir<0?2*s:0),y-24*s,2*s,3*s,'#12081f')}
+function monster(e,t){const b=Math.sin(t*8+e.id)>0?1:0,c=e.col,k=e.hit>0?'#fff':c;let p;
+if(e.type==0)p=[[-9,-10+b,18,10-b,k],[-6,-15+b,12,6,k],[-4,-13+b,3,3,'#fff']];
+else if(e.type==1)p=[[-6,-6,4,6,'#4a2d1b'],[2,-6,4,6,'#4a2d1b'],[-7,-16,14,11,'#8a5a32'],[-8,-27,16,12,k],[-13,-26,5,4,k],[8,-26,5,4,k],[9,-18+b,4,14,'#c9a06a']];
+else p=[[-7,-22+b*2,14,13,k],[-17,-24+b*7,10,5,k],[7,-24+b*7,10,5,k],[-5,-27+b*2,3,5,k],[2,-27+b*2,3,5,k]];
+if(e.type==0)p.push([-5,-14+b,4,2,'#ffffffaa'],[-2,-5,8,2,'#12081f'],[0,-5,2,2,'#fff']);
+else if(e.type==1)p.push([-6,-18,2,3,'#fff'],[4,-18,2,3,'#fff'],[-7,-9,14,3,'#ffd23f'],[-6,-26,9,2,'#fff4']);
+else p.push([-5,-20+b*2,3,7,'#fff3'],[-3,-12+b*2,2,3,'#fff'],[2,-12+b*2,2,3,'#fff']);
+if(e.boss)p.push([-8,-35,16,4,'#ffd23f'],[-8,-39,3,4,'#ffd23f'],[-1,-39,3,4,'#ffd23f'],[5,-39,3,4,'#ffd23f']);
+sprite(e.x,e.y,e.dir,e.s,p);
+const ey=(e.type==0?-9:e.type==1?-23:-18)*e.s;
+R(e.x+e.dir*3*e.s-1,e.y+ey,2*e.s,3*e.s,e.wind>0?'#ff2020':'#12081f');
+if(!e.boss&&e.hp<e.max){R(e.x-9,e.y-34,18,2,'#300');R(e.x-9,e.y-34,18*e.hp/e.max,2,'#6f6')}}
+
+let st='menu',P,E,C,B,FX,lvl,killed,spawned,t=0,banner=0,K={};
+function start(n){lvl=n;P={x:40,y:G,vy:0,dir:1,hp:100,inv:0,cd:0,atk:0};E=[];C=[];B=[];FX=[];killed=spawned=0;banner=1.5;st='play';$('menu').innerHTML='';$('pad').hidden=false}
+function spawn(boss){const side=P.x<128?270:-14,hp=boss?120+lvl*60:20+lvl*8;
+E.push({id:Math.random()*9,x:side,y:G,dir:1,boss,type:boss?lvl%3:spawned%3,s:boss?2:1,hp,max:hp,hit:0,wind:0,shot:2,
+col:boss?['#b01e3c','#7b2ff2','#0f9d8a','#d9480f','#44506e'][lvl%5]:['#4ad66d','#e8674a','#9b7bd9'][spawned%3]});spawned++}
+function hurt(e,d){e.hp-=d;e.hit=.1;FX.push({x:e.x,y:e.y-20*e.s,v:d,t:.5});beep(180);
+if(!e.boss){e.x+=P.dir*(S.wp=='iron'?16:6);e.wind=0}
+if(e.hp<=0){E.splice(E.indexOf(e),1);const v=e.boss?40+lvl*10:5+lvl;
+for(let i=0;i<5;i++)C.push({x:e.x,y:e.y-15,vx:Math.random()*80-40,vy:-60-Math.random()*60,v:Math.floor(v/5)+(i<v%5)});
+if(!e.boss){killed++;P.hp=Math.min(100,P.hp+8)}else{P.win=2;beep(880,.3)}}}
+function damage(d){if(P.inv>0||P.win)return;P.hp-=d;P.inv=.8;beep(80,.15);if(P.hp<=0)menu('Поражение! Монеты сохранены.')}
+function update(dt){t+=dt;banner-=dt;
+const m=(K.r?1:0)-(K.l?1:0);if(m){P.dir=m;P.x=Math.max(8,Math.min(248,P.x+m*80*dt))}
+if(K.j&&P.y>=G)P.vy=-190;P.vy+=520*dt;P.y=Math.min(G,P.y+P.vy*dt);
+P.cd-=dt;P.atk-=dt;P.inv-=dt;P.moving=m;
+const w=W[S.wp];
+if(K.a&&P.cd<=0){P.cd=w[4];P.atk=.15;beep(S.wp=='gun'?600:320,.04);
+if(!w[3])B.push({x:P.x+P.dir*18,y:P.y-15,vx:P.dir*(S.wp=='laser'?340:230),my:1,k:S.wp});
+else for(const e of [...E]){const dx=(e.x-P.x)*P.dir;if(dx>-6&&dx<w[3]+9*e.s&&P.y>e.y-30*e.s)hurt(e,w[2])}}
+if(!P.win){if(killed<10){if(spawned<10&&E.length<(spawned<1?1:2))spawn(false)}else if(spawned==10)spawn(true)}
+for(const e of E){e.hit-=dt;const dx=P.x-e.x,ad=Math.abs(dx),reach=9*e.s+7;e.dir=dx<0?-1:1;
+if(ad>reach)e.x+=e.dir*(e.boss?22+lvl:26+lvl*2+e.type*4)*dt;
+if(e.wind<0)e.wind+=dt;else if(ad<=reach+3){e.wind+=dt;if(e.wind>.5){if(P.y>G-24*e.s)damage(e.boss?12+lvl*2:5+lvl);e.wind=-.6}}else e.wind=0;
+if(e.boss&&(e.shot-=dt)<0){e.shot=Math.max(1.2,3-lvl*.12);B.push({x:e.x,y:G-10,vx:e.dir*(80+lvl*6)})}}
+for(const b of [...B]){b.x+=b.vx*dt;let gone=b.x<-10||b.x>266;
+if(b.my){const e=E.find(e=>Math.abs(e.x-b.x)<10*e.s&&b.y>e.y-32*e.s);if(e){hurt(e,w[2]);gone=true}}
+else if(Math.abs(b.x-P.x)<8&&P.y>b.y-4){damage(8+lvl);gone=true}
+if(gone)B.splice(B.indexOf(b),1)}
+for(const c of [...C]){c.vy+=300*dt;c.y=Math.min(G-4,c.y+c.vy*dt);c.x=Math.max(6,Math.min(250,c.x+c.vx*dt));if(c.y>=G-4)c.vx=0;
+if(P.win||Math.abs(c.x-P.x)<12&&Math.abs(c.y-P.y+10)<18){S.coins+=c.v;C.splice(C.indexOf(c),1);beep(990,.04);save()}}
+FX=FX.filter(f=>(f.t-=dt,f.y-=20*dt,f.t>0));
+if(P.win&&(P.win-=dt)<=0){S.max=Math.max(S.max,Math.min(20,lvl+1));menu(lvl==20?'Ты чемпион! Все 20 уровней пройдены!':'Уровень '+lvl+' пройден!')}}
+
+const SKY=[['#ff9e7a','#7a4a8c'],['#6ec6ff','#2e7d4f'],['#1b1446','#44306e'],['#ffcf70','#b5643c'],['#3a0d1e','#a1283a']];
+function text(s,x,y,c='#fff',z=8){g.font=z+"px monospace";g.textAlign='center';g.fillStyle='#000';g.fillText(s,x+1,y+1);g.fillStyle=c;g.fillText(s,x,y)}
+const disc=(x,y,r,c)=>{for(let j=-r;j<r;j+=2){const w=Math.sqrt(r*r-j*j)|0;R(x-w,y+j,w*2,2,c)}};
+function bg(l){const k=[['#2f6b2f','#ffe96b','#8fb83a','#4f7d23','#b5e655'],['#4c9a2a','#f4ffb0','#6aa84f','#2e6d2a','#c6e63a'],['#061f0e','#3f6f1f','#1f4d22','#0f3317','#9ccc3c'],['#b8860b','#fff3a0','#b5a823','#6e7a14','#ffd600'],['#0a1a05','#9a9b12','#3d5212','#202e08','#d4e157']][(l-1)%5],n=performance.now()/1000,night=l%5==3||l%5==0;
+const sky=g.createLinearGradient(0,0,0,G);sky.addColorStop(0,k[0]);sky.addColorStop(1,k[1]);g.fillStyle=sky;g.fillRect(-10,-10,276,160);
+if(night)for(let i=0;i<40;i++)R((i*97)%256,(i*41)%70,1,1,Math.sin(n*3+i)>0?'#fff':'#889');
+disc(200,32,18,'#ffffff22');disc(200,32,13,l%5==0?'#ff5a5a':'#fff3c4');
+for(let i=0;i<4;i++){const x=(i*83+n*4)%320-40,y=14+i*13%40;R(x,y,30,4,'#ffffff55');R(x+6,y-3,16,3,'#ffffff55')}
+for(const [c,base,amp,step] of [[k[2],78,26,61],[k[3],100,18,43]])for(let x=-4;x<260;x+=4){const h=base+Math.abs((x+l*29)%step-step/2)*amp/step*2-amp/2;R(x,h,4,G-h,c);if(base<90&&h<72)R(x,h,4,3,'#eef')}
+for(let j=0;j<3;j++){const y=G-16-j*18,w=38-j*9;R(34-w/2,y,w,16,'#3a1420');R(34-w/2-7,y-4,w+14,4,'#c92a1d');R(34-w/2-10,y-6,4,3,'#ffd23f');R(34+w/2+6,y-6,4,3,'#ffd23f');R(31,y+5,6,8,'#ffcf5a')}
+for(const x of [88,232]){R(x,G-30,2,30,'#2a1410');disc(x+1,G-34,6+Math.sin(n*6+x),'#ff8a2a44');R(x-3,G-38,8,10,'#e8362a');R(x-1,G-36,4,6,'#ffd23f')}
+R(-10,G,276,35,'#243a12');R(-10,G,276,4,k[4]);for(let x=0;x<256;x+=6)R(x,G-2-(x*7%3),2,3,k[4]);
+for(let i=0;i<24;i++){R((i*47)%256,G+8+(i*13)%15,9,4,'#3f5e1e');R((i*47)%256,G+8+(i*13)%15,9,1,'#6f9a32')}}
+function draw(){bg(lvl||1);winter();
+if(st!='play'){hero(128,G,1,S.hero,S.skin[S.hero],S.wp,0,0,3);return}
+for(const c of C){R(c.x-3,c.y-3,7,7,'#8a5a00');R(c.x-2,c.y-2,5,5,'#ffd23f');R(c.x,c.y-1,1,3,'#fff')}
+for(const e of E)monster(e,t);
+if(P.inv<=0||(t*16&1))hero(P.x,P.y,P.dir,S.hero,S.skin[S.hero],S.wp,P.atk,P.moving&&(t*10&1));
+for(const b of B){if(b.k=='laser'){R(b.x-10,b.y-2,20,4,'#19e6c8');R(b.x-8,b.y-1,16,2,'#fff')}else if(b.k=='shuriken'){const q=t*20&1;R(b.x-(q?1:5),b.y-(q?5:1),q?3:11,q?11:3,'#dff6ff');R(b.x-2,b.y-2,5,5,'#59607a')}else{R(b.x-4,b.y-3,8,6,b.my?'#ffe14d':'#ff5a36');R(b.x-2,b.y-1,4,2,'#fff')}}
+for(const f of FX)text(f.v,f.x,f.y,'#ffe14d',6);
+R(5,5,82,8,'#000');R(6,6,Math.max(0,P.hp)*.8,6,'#ff4466');text('●'+S.coins,226,13,'#ffd23f');
+text(LAD?'Бой '+lvl+'/8':END?'∞ '+(KL+killed):'Ур.'+lvl+'  '+Math.min(killed,10)+'/10',128,13);
+const boss=E.find(e=>e.boss);if(boss){R(58,20,140,6,'#000');R(59,21,138*boss.hp/boss.max,4,'#c13cff');text(LAD?'СОПЕРНИК':'БОСС',128,37)}
+if(banner>0)text(LAD?'Бой!':END?'Бесконечный бой':'Уровень '+lvl,128,62,'#fff',12)}
+
+const btn=(txt,a,on)=>`<button data-a="${a}" class="${on?'on':''}">${txt}</button>`;
+function menu(msg=''){st='menu';K={};$('pad').hidden=true;save();
+const item=(id,name,price,on)=>btn(name+(S.own.includes(id)?'':' ●'+price),'i:'+id,on);
+$('menu').innerHTML=`<h1>Пиксельные бойцы</h1><p>🎄 С Новым 2027 годом! 🎄</p><p>${msg}</p>${S.ny?'':btn('🎁 Открыть подарок','n:',true)}<p>Монеты: ●${S.coins}</p>
+<div>${Object.keys(HN).map(h=>btn(HN[h],'h:'+h,S.hero==h)).join('')}</div><p>★ ${AB[S.hero]}</p>
+<p>Скины</p>${SK[S.hero].map((s,i)=>item(S.hero+i,s[0],s[1],S.skin[S.hero]==i)).join('')}
+<p>Оружие</p>${Object.entries(W).map(([id,w])=>item(id,w[0],w[1],S.wp==id)).join('')}
+<p>${btn('∞ Бесконечный бой','e:')}${btn('Лестница врагов','t:')}${btn('2 игрока','v:')}<br>Рекорд: ${S.best||0}</p><p>Уровни</p>${Array.from({length:20},(_,i)=>i<S.max?btn(i+1,'l:'+(i+1),i+1==S.max):`<button disabled>🔒</button>`).join('')}
+<p>${btn(S.mute?'Звук: выкл':'Звук: вкл','m:')}</p>
+<p>★ суперудар (когда шкала полна), » рывок сквозь атаки</p><p>Клавиатура: стрелки, пробел — удар, Q — оружие, X — супер, Shift — рывок</p>`}
+$('menu').onclick=ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const [a,v]=b.dataset.a.split(':');let msg='';
+if(a=='l')return start(+v);if(a=='n'&&!S.ny){S.ny=1;S.coins+=500;beep(990,.3);msg='Подарок: +500 монет!'}if(a=='v')return vsMenu();if(a=='p'){const h=Object.keys(SK);PK[v].h=h[(h.indexOf(PK[v].h)+1)%h.length];return vsMenu()}if(a=='q'){const w=Object.keys(W);PK[v].w=w[(w.indexOf(PK[v].w)+1)%w.length];return vsMenu()}if(a=='g')return vsStart();if(a=='t')return tower();if(a=='f')return fight();if(a=='b')return menu();if(a=='e'){start(1);END=true;return}
+if(a=='h')S.hero=v;if(a=='m')S.mute=!S.mute;
+if(a=='i'){const skin=/\d/.test(v),price=skin?SK[v.slice(0,-1)][v.slice(-1)][1]:W[v][1];
+if(!S.own.includes(v)){if(S.coins>=price){S.coins-=price;S.own.push(v);beep(990,.2)}else msg='Не хватает монет'}
+if(S.own.includes(v)){if(skin)S.skin[S.hero]=+v.slice(-1);else S.wp=v}}
+menu(msg)};
+function swap(){const o=Object.keys(W).filter(w=>S.own.includes(w));S.wp=o[(o.indexOf(S.wp)+1)%o.length];FX.push({x:P.x,y:P.y-36,v:W[S.wp][0],t:.8})}
+function key(k,v){if(k=='w'){if(v&&st=='play')swap()}else K[k]=v}
+for(const b of document.querySelectorAll('#pad button')){b.onpointerdown=e=>{e.preventDefault();key(b.dataset.k,true)};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>key(b.dataset.k,false);b.oncontextmenu=e=>e.preventDefault()}
+const keys={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'j',' ':'a',q:'w','й':'w'};
+for(const [ev,v] of [['keydown',true],['keyup',false]])addEventListener(ev,e=>{const k=keys[e.key];if(k&&st=='play'){e.preventDefault();if(!e.repeat)key(k,v)}});
+addEventListener('blur',()=>K={});
+let Q=[],sh=0,flash=0,combo=0,ct=0,pow=0,dcd=0,stop=0,ghost=[];
+const NAMES=['Каменный Клык','Огненный Ронин','Ледяная Ведьма','Железный Бык','Тень Дракона','Болотный Царь','Громовой Монах','Пожиратель Лун','Кровавый Сёгун','Император Тьмы','Песчаный Змей','Морозный Великан','Кукольный Мастер','Адский Кузнец','Лунная Лиса','Костяной Самурай','Штормовой Орёл','Хозяин Бездны','Двойник Дракона','Владыка Всех Боёв'];
+const burst=(x,y,c,n,v=120)=>{for(let i=0;i<n;i++){const a=Math.random()*7,s=Math.random()*v;Q.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-30,c,t:.3+Math.random()*.4})}};
+const _start=start;start=n=>{Q=[];ghost=[];combo=pow=sh=flash=stop=0;_start(n)};
+const _hurt=hurt;hurt=(e,d)=>{combo++;ct=2;pow=Math.min(100,pow+7);sh=e.boss?4:2;stop=.04;
+burst(e.x,e.y-14*e.s,'#fff',5);burst(e.x,e.y-14*e.s,e.col,8);
+_hurt(e,Math.round(d*(1+Math.min(combo,20)*.03)));
+if(e.hp<=0){burst(e.x,e.y-14*e.s,e.col,e.boss?80:20,e.boss?220:130);if(e.boss){sh=12;flash=.4}}};
+const _damage=damage;damage=d=>{if(P.inv<=0&&!P.win){combo=0;sh=5;burst(P.x,P.y-18,'#ff4466',12)}_damage(d)};
+const _spawn=spawn;spawn=b=>{_spawn(b);if(b){flash=.3;sh=8;banner=2;[110,98,82].forEach((f,i)=>setTimeout(()=>beep(f,.25),i*220))}};
+function ult(){if(pow<100||P.win)return;pow=0;flash=.5;sh=14;P.inv=1;beep(1200,.4);
+for(const e of [...E]){burst(e.x,e.y-20,'#ffe14d',30,200);hurt(e,60+lvl*12)}
+B=B.filter(b=>b.my);for(let x=8;x<256;x+=16)burst(x,G,'#6ff',5,160)}
+function dash(){if(dcd>0)return;dcd=.8;P.inv=Math.max(P.inv,.3);beep(500,.08);
+for(let i=0;i<4;i++)ghost.push({x:P.x+P.dir*i*12,t:.1+i*.05});
+P.x=Math.max(8,Math.min(248,P.x+P.dir*48))}
+const _key=key;key=(k,v)=>{if(k=='u'){if(v&&st=='play')ult()}else if(k=='d'){if(v&&st=='play')dash()}else _key(k,v)};
+Object.assign(keys,{x:'u','ч':'u',Shift:'d'});
+const _update=update;update=dt=>{sh=Math.max(0,sh-30*dt);flash-=dt;
+for(const p of Q){p.t-=dt;p.vy+=260*dt;p.x+=p.vx*dt;p.y+=p.vy*dt}Q=Q.filter(p=>p.t>0);
+if(stop>0){stop-=dt;return}dcd-=dt;if((ct-=dt)<0)combo=0;ghost=ghost.filter(q=>(q.t-=dt)>0);_update(dt)};
+const _draw=draw;draw=()=>{_draw();const n=performance.now()/1000,l=lvl||1;
+for(let i=0;i<18;i++){const x=(i*53+n*(12+i%5*4))%270-7,y=(i*37+n*(18+i%4*7))%G;R(x,y,2,2,['#ffd1e6','#fff','#bfe9ff','#ffe7a0','#ff7a5a'][(l-1)%5])}
+if(st!='play')return;
+for(const q of ghost){g.globalAlpha=.35;hero(q.x,P.y,P.dir,S.hero,S.skin[S.hero],S.wp,0,0);g.globalAlpha=1}
+if(P.atk>0&&W[S.wp][3]){const r=W[S.wp][3]+2;for(let a=-1.1;a<1.1;a+=.2){R(P.x+P.dir*Math.cos(a)*r,P.y-15+Math.sin(a)*r*.8,3,3,S.wp=='iron'?'#ffb020':'#dff6ff')}}
+if(pow>=100)for(let i=0;i<8;i++)R(P.x-12+(i*7)%24,P.y-((n*40+i*9)%36),2,4,'#ffe14d');
+for(const p of Q)R(p.x,p.y,3,3,p.c);
+R(5,15,82,6,'#000');R(6,16,pow*.8,4,pow>=100&&(n*8&1)?'#fff':'#ffd23f');
+if(pow>=100)text('★ СУПЕР!',46,31,'#ffe14d',6);
+if(combo>1)text('КОМБО x'+combo,208,30,combo>9?'#ff5a36':'#6ff',7);
+if(banner>0&&E.some(e=>e.boss))text(NAMES[l-1],128,78,'#ff5a7a',10);
+if(flash>0){g.globalAlpha=Math.min(.7,flash*2);R(-20,-20,300,200,'#fff');g.globalAlpha=1}};
+const TUNE=[220,0,262,220,330,0,294,262,196,0,247,196,294,262,247,0];let beat=0;
+setInterval(()=>{if(st!='play'||document.hidden)return;const f=TUNE[beat++%16];if(f)beep(f*(E.some(e=>e.boss)?.75:1),.09);if(beat%4==0)beep(f?f/2:98,.05)},170);
+let U=null;
+ult=()=>{if(pow<100||P.win||U)return;pow=0;P.inv=2.6;P.atk=0;B=B.filter(b=>b.my);U={t:0,hit:[],dir:P.dir,girl:S.hero=='girl'};[220,330,440,660,880].forEach((f,i)=>setTimeout(()=>beep(f,.2),i*140))};
+const front=()=>{const x=(U.t-.8)*260-20;return U.dir>0?x:256-x};
+const _u2=update;update=dt=>{if(!U)return _u2(dt);U.t+=dt;sh=Math.max(0,sh-30*dt);flash-=dt;
+for(const p of Q){p.t-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt}Q=Q.filter(p=>p.t>0);
+if(U.t>.8){const x=front();sh=6;burst(x,40+Math.random()*80,U.girl?'#ff7ac0':'#ffb020',3,90);
+for(const e of [...E])if(!U.hit.includes(e)&&(U.dir>0?e.x<x:e.x>x)){U.hit.push(e);flash=.2;beep(90,.2);hurt(e,100+lvl*20);burst(e.x,e.y-20,'#fff',25,200)}}
+if(U.t>2.3){U=null;pow=0;flash=.3}};
+const _d2=draw;draw=()=>{_d2();const b=document.querySelector('[data-k=u]');b.className=st=='play'&&pow>=100?'on':'';
+if(!U||st!='play')return;const t=U.t,d=U.dir;R(-10,-10,276,170,'#0b0320bb');
+for(let i=0;i<14;i++)R((i*71+t*600*d%256+512)%256,(i*29)%G,26,1,'#fff6');
+for(const e of E)monster(e,t);hero(P.x,P.y,d,S.hero,S.skin[S.hero],S.wp,1,0);
+for(const p of Q)R(p.x,p.y,3,3,p.c);
+if(t<.8){const x=Math.min(70,-40+t*300);R(-10,40,276,70,U.girl?'#c21f6bdd':'#c2560fdd');R(-10,40,276,2,'#fff');R(-10,108,276,2,'#fff');
+hero(x,150,1,S.hero,S.skin[S.hero],S.wp,1,0,3.4);text(UN[S.hero][0],180,70,'#fff',14);text(UN[S.hero][1],180,92,'#ffe14d',14);return}
+const x=front();
+if(S.hero=='ninja'){for(let i=0;i<7;i++){const px=x-d*i*26,py=30+i*47%90,q=(t*24+i)&1;R(px-(q?3:16),py-(q?16:3),q?7:33,q?33:7,'#dff6ff');disc(px,py,7,'#59607a')}}
+else if(S.hero=='robot'){const a=d>0?0:x,w=d>0?x:256-x;R(a,55,w,60,'#19e6c855');R(a,68,w,34,'#19e6c8');R(a,77,w,16,'#fff');disc(x,85,34,'#6ff');disc(x,85,20,'#fff')}
+else if(U.girl){for(let i=0;i<48;i++){const a=i*.55+t*9,r=8+i*1.4,px=x-d*30+Math.cos(a)*r,py=75+Math.sin(a)*r*.7;disc(px,py,5,'#ff4fa8');disc(px,py,2,'#ffe3f2')}
+for(const o of [0,24,48]){let lx=x-d*o;for(let y=0;y<G;y+=9){const j=(Math.random()-.5)*12;R(lx+j,y,5,10,'#7ff');R(lx+j+1,y,2,10,'#fff')}}}
+else{for(let i=26;i>0;i--){const px=x-d*i*8,py=72+Math.sin(px/24)*26,r=16-i*.45;disc(px,py,r+2,'#7a1200');disc(px,py,r,i%2?'#ff7a1a':'#ffb020');R(px-2,py-r-5,4,6,'#ffe14d')}
+const y=72+Math.sin(x/24)*26;disc(x,y,21,'#7a1200');disc(x,y,19,'#ff7a1a');R(x+d*8-10,y+2,26,9,'#ffb020');R(x+d*14-8,y+9,4,6,'#fff');R(x+d*4-2,y+9,4,6,'#fff');R(x+d*5-4,y-10,8,7,'#fff');R(x+d*7-2,y-8,4,4,'#d0021b');R(x-d*12-3,y-32,6,16,'#ffe14d');R(x-d*2-3,y-30,6,13,'#ffe14d')}
+if(flash>0){g.globalAlpha=Math.min(.8,flash*3);R(-10,-10,276,170,'#fff');g.globalAlpha=1}};
+const _d3=draw;draw=()=>{_d3();document.body.classList.toggle('play',st=='play')};
+$('exit').onclick=()=>{U=null;menu('Выбери бойца и уровень')};
+const TIPS=['Точим мечи…','Будим монстров…','Считаем монеты…','Боссы разминаются…'];let pr=0;
+const li=setInterval(()=>{pr+=4;$('fill').style.width=pr+'%';if(pr<100)$('tip').textContent=TIPS[pr/25|0];else{clearInterval(li);$('tip').textContent='Готово!';$('go').hidden=false}},100);
+$('go').onclick=()=>{$('load').remove();try{0}catch(e){}beep(660,.2)};
+$('c').width=512;$('c').height=300;g.setTransform(2,0,0,2,0,0);
+const glow=(x,y,r,c)=>{const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,c);q.addColorStop(1,'#0000');g.fillStyle=q;g.fillRect(x-r,y-r,r*2,r*2)};
+const _d4=draw;draw=()=>{_d4();const n=performance.now()/1000,l=lvl||1;g.save();g.globalCompositeOperation='lighter';
+if(!U){for(const x of [89,233]){glow(x,G-34,30+Math.sin(n*7+x)*3,'#ff8a2a66');glow(x,G,22,'#ff6a1a33')}glow(200,32,44,l%5==0?'#ff3a3a44':'#fff0b044')}
+for(let i=0;i<14;i++){const x=(i*71+Math.sin(n+i)*20+256)%256,y=60+(i*23)%60+Math.sin(n*2+i)*6;glow(x,y,4,'#ffe98a99');R(x,y,1,1,'#fff')}
+if(st=='play'){for(const c of C)glow(c.x,c.y,10,'#ffc40077');
+for(const b of B)glow(b.x,b.y,18,b.my?'#4affe088':'#ff4a2a99');
+for(const e of E){if(e.boss)glow(e.x,e.y-28,48,'#b020ff55');if(e.hit>0)glow(e.x,e.y-14*e.s,22*e.s,'#ffffffcc')}
+if(P.atk>0)glow(P.x+P.dir*18,P.y-15,22,S.wp=='laser'?'#2affd0aa':'#ffd070aa');
+if(pow>=100)glow(P.x,P.y-16,30+Math.sin(n*8)*4,'#ffd23f77');
+if(U&&U.t>.8)glow(front(),75,90,S.hero=='girl'?'#ff3fa0aa':S.hero=='boy'?'#ff7a10aa':'#30e0ffaa')}
+g.restore();
+for(let x=0;x<260;x+=5){const h=5+(x*13%9),s=Math.sin(n*2+x/17)*2;R(x,150-h,2,h,'#10201a');R(x+s,150-h-3,1,4,'#10201a')}
+const v=g.createRadialGradient(128,75,70,128,75,170);v.addColorStop(0,'#0000');v.addColorStop(1,'#00000077');g.fillStyle=v;g.fillRect(-10,-10,276,170)};
+const AB={girl:'Буря лотоса: удар по всем и лечение +50',boy:'Ярость дракона: удар по всем и двойной урон 8 сек',ninja:'Вихрь тени: удар по всем и неуязвимость 7 сек',robot:'Мега-луч: удар по всем и заморозка врагов 6 сек'};
+let BF=0;
+const _s5=start;start=n=>{BF=0;_s5(n)};
+const _h5=hurt;hurt=(e,d)=>_h5(e,BF>0&&S.hero=='boy'?d*2:d);
+const _u5=update;update=dt=>{const was=U,frozen=!U&&BF>0&&S.hero=='robot',pos=frozen?E.map(e=>[e,e.x]):[];
+if(BF>0&&!U){BF-=dt;if(S.hero=='ninja')P.inv=Math.max(P.inv,.1)}
+_u5(dt);
+for(const [e,x] of pos){e.x=x;e.wind=0;e.shot+=dt}
+if(was&&!U){if(S.hero=='girl'){P.hp=Math.min(100,P.hp+50);FX.push({x:P.x,y:P.y-40,v:'+50 HP',t:1.2})}else BF={boy:8,ninja:7,robot:6}[S.hero]}};
+const _d5=draw;draw=()=>{_d5();if(st!='play'||BF<=0||U)return;
+text({boy:'УРОН x2 ',ninja:'ТЕНЬ ',robot:'ЗАМОРОЗКА '}[S.hero]+Math.ceil(BF),128,26,'#6ff',7);
+if(S.hero=='robot')for(const e of E){g.globalAlpha=.45;R(e.x-11*e.s,e.y-30*e.s,22*e.s,30*e.s,'#8fe8ff');g.globalAlpha=1}};
+let END=false,KL=0;
+const _s6=start;start=n=>{END=false;KL=0;_s6(n)};
+const _sp6=spawn;spawn=b=>{_sp6(b);if(END){const e=E[E.length-1];e.type=Math.random()*3|0;e.col=['#4ad66d','#e8674a','#9b7bd9','#3fb8ff','#ffb020'][Math.random()*5|0]}};
+const _u6=update;update=dt=>{if(END){if(killed){KL+=killed;spawned-=killed;killed=0}lvl=Math.min(20,1+(KL/10|0));S.best=Math.max(S.best||0,KL)}_u6(dt)};
+const _dm6=damage;damage=d=>{const was=st;_dm6(d);if(END&&was=='play'&&st=='menu'){const k=KL+killed;S.best=Math.max(S.best||0,k);menu('Бой окончен! Побеждено: '+k)}};
+let LAD=false;
+const FOES=[['Ученик Тигра','boy',0,'fist'],['Лисица','girl',2,'fist'],['Нефритовый Воин','boy',2,'spear'],['Лунная Ниндзя','girl',1,'sword'],['Кровавая Тень','ninja',1,'shuriken'],['Неон-9','robot',1,'laser'],['Огненный король','boy',3,'axe'],['Золотой Титан','robot',2,'iron']];
+function tower(msg=''){menu();const i=S.lad||0;
+$('menu').innerHTML=`<h1>Лестница врагов</h1><p>${msg}</p>`+FOES.map((f,n)=>`<div><button disabled class="${n==i?'on':''}" style="width:90%">${n<i?'✔ ':n+1+'. '}${f[0]}</button></div>`).reverse().join('')+btn('В бой!','f:',true)+btn('Назад','b:')}
+function fight(){const i=S.lad||0,f=FOES[i],hp=200+i*130;start(1+i);LAD=true;banner=2;
+E.push({id:1,x:220,y:G,dir:-1,boss:true,type:0,s:1.3,hp,max:hp,hit:0,wind:0,shot:i<4?999:3,col:SK[f[1]][f[2]][2],f})}
+const _s7=start;start=n=>{LAD=false;_s7(n)};
+const _m7=monster;monster=(e,t)=>e.f?hero(e.x,e.y,e.dir,e.f[1],e.f[2],e.f[3],e.wind>.25?1:0,e.wind<=0&&(t*8&1),1.2):_m7(e,t);
+const _u7=update;update=dt=>{if(LAD){killed=10;spawned=11;
+if(P.win&&P.win<=dt&&!U){P.win=0;S.lad=(S.lad||0)+1;let msg='Победа!';if(S.lad>=FOES.length){S.lad=0;S.coins+=500;msg='Ты покорил лестницу! +500 монет'}tower(msg);return}}_u7(dt)};
+const _d7=draw;draw=()=>{const l=(lvl||1)-1,old=NAMES[l];if(LAD)NAMES[l]=FOES[l][0];_d7();NAMES[l]=old};
+function winter(){const n=performance.now()/1000;R(-10,G,276,4,'#f4fbff');for(let x=0;x<256;x+=14)R(x,G+3,9,2,'#cfe6f5');
+R(167,G-8,6,8,'#5a3a22');for(let i=0;i<5;i++){const w=44-i*8,y=G-18-i*11;for(let j=0;j<12;j+=2)R(170-w/2*(j+2)/12,y+j-2,w*(j+2)/12,2,'#1f7a45');R(170-w/2,y+9,w,2,'#f4fbff')
+for(let k=0;k<3;k++)R(170-w/3+k*w/3,y+6,3,3,['#ff3355','#ffd23f','#4ad6ff'][(i+k+(n*3|0))%3])}
+R(168,G-66,4,10,'#ffd23f');R(165,G-63,10,4,'#ffd23f');
+for(let x=0;x<=256;x+=10){const y=2+Math.abs(Math.sin(x/20))*5;R(x,y,10,1,'#234');R(x+4,y+1,3,4,['#ff3355','#ffd23f','#4ad66d','#4ad6ff'][(x/10+(n*2|0))%4])}}
+const _hr=hero;hero=(x,y,dir,kind,sk,wp,atk,step,s=1)=>{_hr(x,y,dir,kind,sk,wp,atk,step,s);R(x-8*s,y-33*s,16*s,3*s,'#fff');R(x-5*s,y-36*s,10*s,3*s,'#e0201b');R(x-dir*5*s-3*s,y-39*s,6*s,3*s,'#e0201b');R(x-dir*9*s-2*s,y-39*s,4*s,4*s,'#fff')};
+const _m8=monster;monster=(e,t)=>{if(e.f||e.boss||e.id<4.5)return _m8(e,t);const k=e.hit>0?'#ffd0d0':'#f4fbff';sprite(e.x,e.y,e.dir,e.s,[[-9,-11,18,11,k],[-7,-20,14,9,k],[-5,-27,10,7,k],[-7,-29,14,3,'#222'],[-4,-34,8,5,'#222'],[-6,-21,12,3,'#e0201b'],[1,-24,9,2,'#ff8c1a'],[1,-26,2,2,'#111'],[-1,-16,2,2,'#111'],[-1,-12,2,2,'#111']])};
+TUNE.splice(0,16,330,330,330,0,330,330,330,0,330,392,262,294,330,0,0,0);
+const _d8=draw;draw=()=>{_d8();const n=performance.now()/1000;for(let i=0;i<55;i++){const s=1+i%3*.5,x=(i*47+Math.sin(n+i)*8+264)%264-4,y=(i*31+n*(10+i%5*6))%150;g.fillStyle='#ffffffcc';g.fillRect(x,y,s,s)}};
+const PK=[{h:'girl',w:'fist'},{h:'boy',w:'fist'}];let V;
+function vsMenu(msg=''){menu();$('menu').innerHTML=`<h1>2 игрока</h1><p>${msg}</p>`+PK.map((p,i)=>`<p>Игрок ${i+1}</p>${btn(HN[p.h],'p:'+i)}${btn(W[p.w][0],'q:'+i)}`).join('')+`<p>Нажимай, чтобы менять. Бой до двух побед.</p>${btn('В бой!','g:',true)}${btn('Назад','b:')}<p>Клавиши: A D W F и стрелки + Enter</p>`}
+function vsRound(){V.p.forEach((p,i)=>Object.assign(p,{x:i?200:56,y:G,vy:0,dir:i?-1:1,hp:100,cd:0,atk:0,inv:0,k:{}}));V.b=[];V.end=0;V.t=1.5}
+function vsStart(){V={p:PK.map(p=>({...p,win:0}))};vsRound();st='vs';sh=0;Q=[];$('menu').innerHTML='';$('pad').hidden=true}
+function vsHit(o,d){if(o.inv>0||V.end)return;o.hp-=d;o.inv=.35;burst(o.x,o.y-18,'#fff',10);beep(150,.1);if(o.hp<=0){o.hp=0;const w=V.p[1-V.p.indexOf(o)];w.win++;V.win=V.p.indexOf(w)+1;V.end=2;beep(880,.3)}}
+function vsUpdate(dt){V.t-=dt;for(const q of Q){q.t-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt}Q=Q.filter(q=>q.t>0);
+if(V.end){if((V.end-=dt)<=0){if(V.p[V.win-1].win>=2)return vsMenu('Победил игрок '+V.win+'!');vsRound()}return}
+V.p.forEach((p,i)=>{const o=V.p[1-i],w=W[p.w],k=p.k,m=(k.r?1:0)-(k.l?1:0);p.cd-=dt;p.atk-=dt;p.inv-=dt;p.m=m;if(m){p.dir=m;p.x=Math.max(8,Math.min(248,p.x+m*75*dt))}
+if(k.j&&p.y>=G)p.vy=-190;p.vy+=520*dt;p.y=Math.min(G,p.y+p.vy*dt);
+if(k.a&&p.cd<=0){p.cd=w[4]+.1;p.atk=.15;if(!w[3])V.b.push({x:p.x+p.dir*18,y:p.y-15,vx:p.dir*220,o:1-i,d:w[2]*.3});else{const dx=(o.x-p.x)*p.dir;if(dx>-6&&dx<w[3]+9&&Math.abs(o.y-p.y)<28){vsHit(o,w[2]*.4);o.x=Math.max(8,Math.min(248,o.x+p.dir*9))}}}});
+for(const b of [...V.b]){b.x+=b.vx*dt;const o=V.p[b.o],hit=Math.abs(o.x-b.x)<8&&b.y>o.y-30&&b.y<o.y;if(hit)vsHit(o,b.d);if(hit||b.x<-10||b.x>266)V.b.splice(V.b.indexOf(b),1)}}
+const _d9=draw;draw=()=>{const on=st=='vs';document.body.classList.toggle('vs',on);if(!on)return _d9();document.body.classList.add('play');bg(3);winter();
+V.p.forEach((p,i)=>{if(p.inv<=0||(performance.now()/60&1))hero(p.x,p.y,p.dir,p.h,S.skin[p.h],p.w,p.atk,p.m&&(performance.now()/100&1));text('P'+(i+1),p.x,p.y-43,i?'#6ff':'#ffd23f',6);
+const x=i?148:8;R(x,8,100,8,'#000');R(x+1,9,p.hp*.98,6,i?'#3fb8ff':'#ff4466');text('●'.repeat(p.win),x+50,28,'#ffd23f',8)});
+for(const b of V.b){R(b.x-4,b.y-3,8,6,'#ffe14d')}for(const q of Q)R(q.x,q.y,3,3,q.c);
+if(V.end)text('Игрок '+V.win+' выиграл раунд',128,60,'#fff',8);else if(V.t>0)text('Бой!',128,62,'#fff',14)};
+for(const b of document.querySelectorAll('#vpad button')){const [i,k]=b.dataset.v,set=v=>{if(st=='vs')V.p[i].k[k]=v};b.onpointerdown=e=>{e.preventDefault();set(true)};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>set(false);b.oncontextmenu=e=>e.preventDefault()}
+const VK={KeyA:'0l',KeyD:'0r',KeyW:'0j',KeyF:'0a',ArrowLeft:'1l',ArrowRight:'1r',ArrowUp:'1j',Enter:'1a'};
+for(const [ev,v] of [['keydown',true],['keyup',false]])addEventListener(ev,e=>{const c=VK[e.code];if(c&&st=='vs'){e.preventDefault();V.p[c[0]].k[c[1]]=v}});
+let TAB='main';
+menu=function(msg=''){st='menu';K={};$('pad').hidden=true;save();
+const item=(id,name,price,on)=>btn(name+(S.own.includes(id)?'':' ●'+price),'i:'+id,on);
+const P1={
+main:()=>`<button class="big" data-a="l:${S.max}">ИГРАТЬ</button><p>Уровень ${S.max}</p>${S.ny?'':btn('🎁 Подарок','n:',true)}${btn(S.mute?'🔇':'🔊','m:')}`,
+hero:()=>`<p>★ ${AB[S.hero]}</p>${Object.keys(HN).map(h=>btn(HN[h],'h:'+h,S.hero==h)).join('')}<p>Скины</p>${SK[S.hero].map((s,i)=>item(S.hero+i,s[0],s[1],S.skin[S.hero]==i)).join('')}`,
+wp:()=>Object.entries(W).map(([id,w])=>item(id,w[0],w[1],S.wp==id)).join(''),
+modes:()=>`${btn('∞ Бесконечный бой','e:')}${btn('Лестница врагов','t:')}${btn('2 игрока','v:')}<p>Уровни</p>${Array.from({length:20},(_,i)=>i<S.max?btn(i+1,'l:'+(i+1)):'<button disabled>🔒</button>').join('')}`};
+$('menu').innerHTML=`<div class="top"><span>🏆 ${S.best||0}</span><span>🎄 2027</span><span style="color:#ffd23f">● ${S.coins}</span></div><p>${msg}</p><div class="tabs">${[['main','Лобби'],['hero','Боец'],['wp','Оружие'],['modes','Режимы']].map(([k,n])=>btn(n,'o:'+k,TAB==k)).join('')}</div>${P1[TAB]()}`};
+$('menu').addEventListener('click',ev=>{const b=ev.target.closest('[data-a^="o:"]');if(b){TAB=b.dataset.a.slice(2);menu()}});
+const UQ={flame:['🔥 Огненный меч',15,80,38,.35,'Двойной удар пламенем'],ice:['❄ Ледяной посох',25,60,0,.28,'Замораживает атаки врагов'],hammer:['⚡ Молот грома',35,130,34,.7,'Бьёт молнией всех рядом'],star:['★ Звёздный бластер',50,75,0,.2,'Лечит тебя при попадании']};
+for(const k in UQ)W[k]=UQ[k].slice(0,5);
+S.gems=S.gems||0;
+let EX=false;
+const _hS=hurt;hurt=(e,d)=>{if(!E.includes(e))return;const w=S.wp;_hS(e,d);
+if(e.hp<=0&&e.boss){S.gems+=3;FX.push({x:e.x,y:e.y-50,v:'+3 💎',t:1.5});save()}
+if(EX||U)return;EX=true;
+if(w=='flame'){burst(e.x,e.y-14,'#ff7a1a',14);if(E.includes(e))hurt(e,d*.5)}
+if(w=='ice'){e.wind=-1.5;burst(e.x,e.y-14,'#8fe8ff',12)}
+if(w=='hammer')for(const o of [...E])if(o!==e&&Math.abs(o.x-e.x)<80){burst(o.x,o.y-30,'#7ff',14);hurt(o,d*.6)}
+if(w=='star')P.hp=Math.min(100,P.hp+3);
+EX=false};
+const _hrS=hero;hero=(x,y,dir,kind,sk,wp,atk,step,s=1)=>{_hrS(x,y,dir,kind,sk,wp,atk,step,s);if(!UQ[wp])return;
+const h=atk>0?11:4,q=(ox,oy,w,v,c)=>R(dir>0?x+ox*s:x-(ox+w)*s,y+oy*s,w*s,v*s,c),f=performance.now()/90&1;
+if(wp=='flame'){q(h+1,-35,5,19,'#ff5a1a');q(h+2,-33,2,17,'#ffe14d');q(h+f*2,-39,3,5,'#ffb020');q(h-1,-17,9,2,'#8a1c13')}
+if(wp=='ice'){q(h+2,-31,3,25,'#c9a0ff');q(h,-38,7,8,'#8fe8ff');q(h+2,-36,2,3,'#fff')}
+if(wp=='hammer'){q(h+2,-31,3,18,'#8a5a32');q(h-4,-38,15,9,'#8c9ab5');q(h-4,-38,15,2,'#fff');q(h+1+f*3,-35,3,4,'#7ff')}
+if(wp=='star'){q(h,-20,16,7,'#7b2ff2');q(h+12,-19,7,5,'#ffd23f');q(h+4,-23,4,4,f?'#fff':'#ff9fce')}};
+const PACKS=[[5,300],[15,1200],[30,3000]];
+const today=()=>new Date().toDateString();
+const sb=(t,a,on)=>`<button data-s="${a}" class="${on?'on':''}">${t}</button>`;
+const _mS=menu;menu=(msg='')=>{const shop=TAB=='shop';if(shop)TAB='main';_mS(msg);if(shop)TAB='shop';
+const m=$('menu'),tabs=m.querySelector('.tabs');
+for(const b of m.querySelectorAll('[data-a^="i:"]')){const id=b.dataset.a.slice(2);if(UQ[id]&&!S.own.includes(id))b.remove()}
+tabs.insertAdjacentHTML('beforeend',btn('Магазин','o:shop',shop));
+for(const b of tabs.children){b.style.fontSize='7px';if(shop)b.className=b.dataset.a=='o:shop'?'on':''}
+m.querySelector('.top').insertAdjacentHTML('beforeend',`<span>💎 ${S.gems}</span>`);
+if(!shop)return;while(tabs.nextSibling)tabs.nextSibling.remove();
+m.insertAdjacentHTML('beforeend',`<p>${S.day==today()?'Сундук открыт. Приходи завтра!':sb('🎁 Сундук дня: ●200 и 💎3','d',true)}</p><p>Монеты за кристаллы</p>${PACKS.map((p,i)=>sb(`●${p[1]} за 💎${p[0]}`,'c:'+i)).join('')}<p>Уникальное оружие</p>`+Object.entries(UQ).map(([id,w])=>`<div>${sb(w[0]+(S.own.includes(id)?(S.wp==id?' ✔':''):' 💎'+w[1]),'w:'+id,S.wp==id)}<br>${w[5]}</div>`).join('')+'<p>Кристаллы: 3 за каждого босса и из сундука дня</p>')};
+$('menu').addEventListener('click',ev=>{const b=ev.target.closest('[data-s]');if(!b)return;const [a,v]=b.dataset.s.split(':');let msg='';
+if(a=='d'&&S.day!=today()){S.day=today();S.coins+=200;S.gems+=3;msg='+200 монет и +3 кристалла!';beep(990,.3)}
+if(a=='c'){const [c,n]=PACKS[v];if(S.gems>=c){S.gems-=c;S.coins+=n;msg='+'+n+' монет!';beep(990,.2)}else msg='Не хватает кристаллов'}
+if(a=='w'){if(!S.own.includes(v)&&S.gems>=UQ[v][1]){S.gems-=UQ[v][1];S.own.push(v);beep(990,.3)}if(S.own.includes(v))S.wp=v;else msg='Не хватает кристаллов'}
+menu(msg)});
+function pic(l,f){g.save();g.clearRect(0,0,256,150);bg(l);f();g.restore();return $('c').toDataURL()}
+const mob=(x,type,col,s=1,boss=false,dir=-1)=>monster({id:9,x,y:G,dir,boss,type,s,hp:1,max:1,hit:0,wind:0,col},0);
+const me=(x,s)=>hero(x,G,1,S.hero,S.skin[S.hero],S.wp,0,0,s);
+const SC={
+'e:':['∞ Бесконечный бой',()=>pic(3,()=>{me(45,2);mob(120,0,'#4ad66d',2);mob(170,1,'#e8674a',1.8);mob(222,2,'#9b7bd9',2);text('∞',128,45,'#ffd23f',32)})],
+'t:':['Лестница врагов',()=>pic(5,()=>{for(let i=0;i<4;i++){const x=20+i*58,y=G-i*20;R(x,y,58,150-y,'#3f5e1e');R(x,y,58,4,'#ffd23f')}me(45,1.6);hero(222,G-60,-1,'ninja',1,'sword',0,0,1.8)})],
+'v:':['2 игрока',()=>pic(1,()=>{hero(65,G,1,'girl',0,'sword',1,0,2.5);hero(191,G,-1,'boy',0,'fist',1,0,2.5);text('VS',128,60,'#ffd23f',22)})]};
+const _mP=menu;menu=(msg='')=>{const urls={};let lv;if(TAB=='modes'){for(const k in SC)urls[k]=SC[k][1]();lv=pic(2,()=>{me(60,2.2);mob(190,1,'#b01e3c',2.4,true)})}
+_mP(msg);if(TAB!='modes')return;const css='display:block;width:100%;border-radius:8px;image-rendering:pixelated';
+for(const k in SC){const b=$('menu').querySelector('[data-a="'+k+'"]');if(!b)continue;b.style.width='46%';b.style.padding='4px';b.style.fontSize='7px';b.style.verticalAlign='top';b.innerHTML=`<img alt="" src="${urls[k]}" style="${css}"><p style="margin:8px 0 2px">${SC[k][0]}</p>`}
+for(const p of $('menu').querySelectorAll('p'))if(p.textContent=='Уровни')p.insertAdjacentHTML('beforebegin',`<img alt="" src="${lv}" style="${css};width:55%;margin:auto">`)};
+S.kills=S.kills||0;S.bk=S.bk||0;S.q=S.q||{};
+const _hQ=hurt;hurt=(e,d)=>{const had=E.includes(e);_hQ(e,d);if(had&&!E.includes(e)&&!e.done){e.done=1;S.kills++;if(e.boss)S.bk++;save()}};
+const QS=[['k','Победи монстров','kills',30,150,0],['b','Победи боссов','bk',2,0,3],['l','Открой уровней','max',3,200,1]];
+const goal=q=>q[3]*((S.q[q[0]]||0)+1);
+const card=(h,i)=>{const s=SK[h][i],own=S.own.includes(h+i),on=S.hero==h&&S.skin[h]==i;
+const u=pic(i+1,()=>hero(128,G+12,1,h,i,'fist',0,0,3.6));
+return `<button data-c="${h}:${i}" class="${on?'on':''}" style="width:30%;padding:3px;margin:3px 2px;font-size:6px;vertical-align:top"><img alt="" src="${u}" style="display:block;width:100%;border-radius:8px"><p style="margin:6px 0 2px">${s[0]}<br>${on?'✔ надет':own?'надеть':'● '+s[1]}</p></button>`};
+const box=t=>`<div style="background:#0006;border-radius:12px;padding:8px;margin:8px 0">${t}</div>`;
+const _mK=menu;menu=(msg='')=>{const tab=TAB;if(tab=='skins')TAB='main';_mK(msg);TAB=tab;
+const m=$('menu'),tabs=m.querySelector('.tabs');
+tabs.querySelector('[data-a="o:hero"]').insertAdjacentHTML('afterend',btn('Скины','o:skins'));
+tabs.style.cssText='display:grid;grid-template-columns:repeat(3,1fr)';
+for(const b of tabs.children){b.style.fontSize='8px';b.className=b.dataset.a=='o:'+tab?'on':''}
+const add=h=>m.insertAdjacentHTML('beforeend',h);
+if(tab=='skins'){while(tabs.nextSibling)tabs.nextSibling.remove();
+const all=Object.keys(SK).flatMap(h=>SK[h].map((s,i)=>h+i));
+add(`<p>Собрано: ${all.filter(k=>S.own.includes(k)).length}/${all.length}</p>`+Object.keys(SK).map(h=>`<p>${HN[h]}</p>`+SK[h].map((s,i)=>card(h,i)).join('')).join(''))}
+if(tab=='hero'){for(const b of m.querySelectorAll('[data-a^="i:"]'))b.remove();for(const p of m.querySelectorAll('p'))if(p.textContent=='Скины')p.remove();
+add(box(card(S.hero,S.skin[S.hero]))+btn('Все скины ▶','o:skins',true))}
+if(tab=='wp'){const w=W[S.wp];add(box(`<img alt="" src="${pic(4,()=>me(115,3.5))}" style="width:100%;border-radius:8px"><p>${w[0]}<br>Урон: ${w[2]}<br>${w[3]?'Ближний бой':'Дальний бой'}</p>`))}
+if(tab=='main')add(box('<p>Задания</p>'+QS.map(q=>{const n=S[q[2]],g=goal(q),r=(q[4]?'●'+q[4]:'')+(q[5]?' 💎'+q[5]:'');return `<p>${q[1]}: ${Math.min(n,g)}/${g}<br>${n>=g?`<button class="on" data-q="${q[0]}">Забрать ${r}</button>`:'Награда: '+r}</p>`}).join(''))+box(`Побеждено монстров: ${S.kills}<br>Боссов: ${S.bk}`))};
+$('menu').addEventListener('click',ev=>{const c=ev.target.closest('[data-c]'),q=ev.target.closest('[data-q]');let msg='';
+if(c){const [h,i]=c.dataset.c.split(':'),id=h+i,p=SK[h][i][1];
+if(!S.own.includes(id)){if(S.coins>=p){S.coins-=p;S.own.push(id);beep(990,.2)}else msg='Не хватает монет'}
+if(S.own.includes(id)){S.hero=h;S.skin[h]=+i}menu(msg)}
+if(q){const x=QS.find(a=>a[0]==q.dataset.q);if(S[x[2]]>=goal(x)){S.coins+=x[4];S.gems+=x[5];S.q[x[0]]=(S.q[x[0]]||0)+1;beep(990,.3);msg='Награда получена!'}menu(msg)}});
+let last=0;requestAnimationFrame(function loop(n){const dt=Math.min(.033,(n-last)/1000);last=n;if(!S.paused&&st=='play')update(dt);if(!S.paused&&st=='vs')vsUpdate(dt);g.save();g.translate((Math.random()-.5)*sh|0,(Math.random()-.5)*sh|0);draw();g.restore();requestAnimationFrame(loop)});
+menu();
+let ysdk;
+if(window.YaGames)YaGames.init().then(y=>{ysdk=y;document.documentElement.lang=y.environment.i18n.lang;
+const wait=setInterval(()=>{if(pr>=100){clearInterval(wait);y.features.LoadingAPI?.ready()}},100);
+y.on?.('game_api_pause',()=>{S.paused=1;ac&&ac.suspend();K={}});y.on?.('game_api_resume',()=>{S.paused=0;ac&&ac.resume()})}).catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+addEventListener('contextmenu',e=>e.preventDefault());
+</script></body></html>
